@@ -1,0 +1,356 @@
+{
+  "schema": "clarification-questions/v1",
+  "generated_at": "2026-12-15T17:31:38Z",
+  "user_input": "now we need to migrate/rewrite the java backend code using nodejs following all the best practices or standards. Keep the java code as well for reference and backup purpose",
+  "title": "Java backend to Node.js",
+  "assessment_snapshot": {
+    "intro": "The existing solution is a Java 25 and Spring Boot asynchronous file-processing backend with a separate Angular UI:",
+    "bullets": [
+      "Spring API exposes POST /files and GET /jobs/{jobId}; the Angular UI depends on this contract.",
+      "Java Lambda processes S3 events; DynamoDB stores job records and idempotency mappings; SQS handles exhausted failures.",
+      "Terraform deploys the API/UI on ECS Fargate and the processor as Lambda; local development uses S3Mock and DynamoDB Local.",
+      "The user requires the existing Java code to remain available as reference and backup."
+    ]
+  },
+  "proposed_outcome": "Add a well-structured Node.js backend while preserving the existing Java implementation. Keep API behavior, data, local workflows, and AWS deployment compatible unless the user directs otherwise, and validate equivalent behavior before any cutover.",
+  "scope": [
+    "backend",
+    "generic"
+  ],
+  "status": "answered",
+  "questions": [
+    {
+      "id": "B1",
+      "kit": "backend",
+      "field": "target.framework",
+      "title": "Node.js framework and version",
+      "question": "Which Node.js runtime, language, and backend framework should the rewrite use?",
+      "importance": "required",
+      "impact": 5,
+      "recommended": "Node.js 24 LTS + TypeScript + NestJS",
+      "default": null,
+      "prefilled": false,
+      "prefilled_value": null,
+      "answer": {
+        "value": "Node.js 24 LTS + TypeScript + NestJS",
+        "source": "user"
+      },
+      "depends_on": null,
+      "options": [
+        {
+          "value": "Node.js 24 LTS + TypeScript + NestJS",
+          "label": "Node.js 24 LTS + TypeScript + NestJS"
+        },
+        {
+          "value": "Node.js 24 LTS + TypeScript + Fastify",
+          "label": "Node.js 24 LTS + TypeScript + Fastify"
+        },
+        {
+          "value": "Node.js 24 LTS + TypeScript + Express 5",
+          "label": "Node.js 24 LTS + TypeScript + Express 5"
+        },
+        {
+          "value": "Node.js 24 LTS + JavaScript + Express 5",
+          "label": "Node.js 24 LTS + JavaScript + Express 5"
+        }
+      ],
+      "allow_other": true,
+      "type": "single_select"
+    },
+    {
+      "id": "B2",
+      "kit": "backend",
+      "field": "api.contract_preservation",
+      "title": "API compatibility",
+      "question": "Should the Node.js backend preserve the current API routes, payloads, response statuses, and behavior for the Angular UI and other clients?",
+      "importance": "required",
+      "impact": 5,
+      "recommended": "must preserve",
+      "default": "must preserve",
+      "prefilled": false,
+      "prefilled_value": null,
+      "answer": {
+        "value": "must preserve",
+        "source": "user"
+      },
+      "depends_on": null,
+      "options": [
+        {
+          "value": "must preserve",
+          "label": "Must preserve the existing contract"
+        },
+        {
+          "value": "can break with versioning",
+          "label": "May introduce a versioned API and deprecate old routes"
+        },
+        {
+          "value": "can break",
+          "label": "May redesign the API; no existing clients need compatibility"
+        },
+        {
+          "value": "partial: preserve POST /files and GET /jobs/{jobId}",
+          "label": "Preserve only the listed file/job endpoints; describe any other requirements"
+        }
+      ],
+      "allow_other": true,
+      "type": "single_select"
+    },
+    {
+      "id": "B3",
+      "kit": "backend",
+      "field": "data.migration_strategy",
+      "title": "Data and storage strategy",
+      "question": "How should the Node.js backend use the existing S3 and DynamoDB data and schema?",
+      "importance": "required",
+      "impact": 5,
+      "recommended": "no migration",
+      "default": "TBD / assess in research phase",
+      "prefilled": false,
+      "prefilled_value": null,
+      "answer": {
+        "value": "no migration",
+        "source": "user"
+      },
+      "depends_on": null,
+      "options": [
+        {
+          "value": "no migration",
+          "label": "No migration: keep the current S3 buckets, DynamoDB table/schema, and records"
+        },
+        {
+          "value": "in-place",
+          "label": "In place: keep the same database and alter its schema"
+        },
+        {
+          "value": "dual-write",
+          "label": "Dual-write old and new schemas during transition"
+        },
+        {
+          "value": "new schema",
+          "label": "Create a new schema and migrate existing data"
+        },
+        {
+          "value": "TBD / assess in research phase",
+          "label": "Assess and decide during the research phase"
+        }
+      ],
+      "allow_other": true,
+      "type": "single_select"
+    },
+    {
+      "id": "B4",
+      "kit": "backend",
+      "field": "auth.framework",
+      "title": "Authentication policy",
+      "question": "Should the rewrite preserve the current API's lack of authentication, or introduce an authentication framework?",
+      "importance": "recommended",
+      "impact": 4,
+      "recommended": "preserve current no-auth behavior",
+      "default": "preserve existing auth mechanism; detect from codebase",
+      "prefilled": true,
+      "prefilled_value": "preserve current no-auth behavior",
+      "answer": {
+        "value": "preserve current no-auth behavior",
+        "source": "user"
+      },
+      "depends_on": null,
+      "options": [
+        {
+          "value": "preserve current no-auth behavior",
+          "label": "Preserve current behavior; no authentication is configured today"
+        },
+        {
+          "value": "add authentication",
+          "label": "Add authentication and authorization in the rewrite; specify the provider or protocol"
+        }
+      ],
+      "allow_other": true,
+      "type": "single_select"
+    },
+    {
+      "id": "B5",
+      "kit": "backend",
+      "field": "nfr.sla",
+      "title": "Performance and availability targets",
+      "question": "What latency, throughput, or availability targets should the Node.js backend meet?",
+      "importance": "recommended",
+      "impact": 3,
+      "recommended": "match current production baseline; no regression",
+      "default": "match current production baseline; no regression",
+      "prefilled": false,
+      "prefilled_value": null,
+      "answer": {
+        "value": "match current production baseline; no regression",
+        "source": "user"
+      },
+      "depends_on": null,
+      "options": [
+        {
+          "value": "match current production baseline; no regression",
+          "label": "Match the current baseline with no regression"
+        },
+        {
+          "value": "define new targets",
+          "label": "Define new latency, throughput, and availability targets"
+        }
+      ],
+      "allow_other": true,
+      "type": "single_select"
+    },
+    {
+      "id": "G1",
+      "kit": "generic",
+      "field": "success.definition",
+      "title": "Definition of done",
+      "question": "What must be true before the Node.js rewrite is considered complete?",
+      "importance": "required",
+      "impact": 5,
+      "recommended": "Feature parity: preserve API behavior, UI workflows, file-processing results, failure handling, and local/AWS deployment behavior; equivalent tests pass; Java remains unchanged",
+      "default": "feature parity with the current system; all existing user-facing behaviors preserved",
+      "prefilled": false,
+      "prefilled_value": null,
+      "answer": {
+        "value": "Feature parity: preserve API behavior, UI workflows, file-processing results, failure handling, and local/AWS deployment behavior; equivalent tests pass; Java remains unchanged",
+        "source": "user"
+      },
+      "depends_on": null,
+      "options": [
+        {
+          "value": "Feature parity: preserve API behavior, UI workflows, file-processing results, failure handling, and local/AWS deployment behavior; equivalent tests pass; Java remains unchanged",
+          "label": "Feature parity across API, UI integration, processing, failure handling, and deployment; equivalent tests pass; Java remains unchanged"
+        },
+        {
+          "value": "Feature parity plus specified improvements",
+          "label": "Preserve current behavior and include additional improvements; describe them"
+        }
+      ],
+      "allow_other": true,
+      "type": "single_select"
+    },
+    {
+      "id": "G2",
+      "kit": "generic",
+      "field": "out_of_scope",
+      "title": "Out-of-scope boundaries",
+      "question": "Confirm which existing areas must remain untouched during the rewrite.",
+      "importance": "recommended",
+      "impact": 3,
+      "recommended": "Keep all Java code unchanged and in place",
+      "default": "no explicit exclusions; agent will infer from project structure",
+      "prefilled": true,
+      "prefilled_value": "Keep all Java code unchanged and in place",
+      "answer": {
+        "value": [
+          "Keep all Java code unchanged and in place",
+          "Do not modify the Angular UI",
+          "Do not change AWS/local infrastructure unless required for Node.js"
+        ],
+        "source": "user"
+      },
+      "depends_on": null,
+      "options": [
+        {
+          "value": "Keep all Java code unchanged and in place",
+          "label": "Keep all Java code unchanged and in place as reference/backup"
+        },
+        {
+          "value": "Do not modify the Angular UI",
+          "label": "Do not modify the Angular UI"
+        },
+        {
+          "value": "Do not change AWS/local infrastructure unless required for Node.js",
+          "label": "Do not change AWS/local infrastructure unless required to run the Node.js backend"
+        }
+      ],
+      "allow_other": true,
+      "type": "multi_select"
+    },
+    {
+      "id": "G3",
+      "kit": "generic",
+      "field": "existing_tests.posture",
+      "title": "Existing tests",
+      "question": "How should the existing Java tests be handled during migration?",
+      "importance": "recommended",
+      "impact": 4,
+      "recommended": "can rewrite",
+      "default": "must pass",
+      "prefilled": false,
+      "prefilled_value": null,
+      "answer": {
+        "value": "can rewrite",
+        "source": "user"
+      },
+      "depends_on": null,
+      "options": [
+        {
+          "value": "must pass",
+          "label": "Preserve their coverage and ensure equivalent Node.js tests pass; Java tests remain unchanged"
+        },
+        {
+          "value": "can rewrite",
+          "label": "Rewrite tests in Node.js with equivalent behavior coverage; keep Java tests as reference"
+        },
+        {
+          "value": "partial: specify suites",
+          "label": "Require only specified existing suites or behaviors to pass"
+        },
+        {
+          "value": "ignore",
+          "label": "Do not use the existing test suite as a migration gate"
+        }
+      ],
+      "allow_other": true,
+      "type": "single_select"
+    },
+    {
+      "id": "G4",
+      "kit": "generic",
+      "field": "target.output_location",
+      "title": "Node.js output location",
+      "question": "Where should the new Node.js backend be created so the current Java code remains available?",
+      "importance": "required",
+      "impact": 5,
+      "recommended": "async-file-processor-new",
+      "default": "async-file-processor-new",
+      "prefilled": false,
+      "prefilled_value": null,
+      "answer": {
+        "value": "async-file-processor-new",
+        "source": "user"
+      },
+      "depends_on": null,
+      "options": [
+        {
+          "value": "async-file-processor-new",
+          "label": "New sibling folder async-file-processor-new (recommended; original Java project stays untouched)"
+        },
+        {
+          "value": "in-place",
+          "label": "In the current project; move Java code to a separate backup folder first"
+        }
+      ],
+      "allow_other": true,
+      "type": "single_select"
+    },
+    {
+      "id": "G5",
+      "kit": "generic",
+      "field": "constraints.additional",
+      "title": "Additional constraints",
+      "question": "List any other requirements, exclusions, dependencies, security/compliance rules, or operational constraints for the migration.",
+      "importance": "optional",
+      "impact": 2,
+      "recommended": null,
+      "default": "None beyond the decisions listed in this specification.",
+      "prefilled": true,
+      "prefilled_value": "Keep the Java code as reference and backup; implement the backend with Node.js using maintainable, secure, well-tested conventions.",
+      "answer": {
+        "value": "Keep the Java code as reference and backup; implement the backend with Node.js using maintainable, secure, well-tested conventions.",
+        "source": "user"
+      },
+      "depends_on": null,
+      "type": "text"
+    }
+  ]
+}

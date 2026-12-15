@@ -1,0 +1,13 @@
+<h1>
+    Async File Processor
+</h1>
+
+<app-upload
+        (jobCreated)="jobStatus.loadJob($event)">
+</app-upload>
+
+<hr>
+
+<app-job-status
+        #jobStatus>
+</app-job-status>
