@@ -23,6 +23,8 @@ The backend Terraform API root creates the UI ECR repository and ECS service. Th
 
 The SSR server returns `/runtime-config.json` with `Cache-Control: no-store`, using `API_URL` from its environment. This lets the same container image be promoted across environments without rebuilding it.
 
+The Dockerfile pins Node.js base images by OCI digest for reproducible builds. Dependabot monitors Docker, npm, and GitHub Actions dependencies so digest and workflow updates can be reviewed and applied.
+
 ## Browser/API contract
 
 - `POST /files` uses multipart field `file` and returns `jobId`, `status`, and `correlationId`.

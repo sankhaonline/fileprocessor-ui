@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { FileProcessorService } from '../../services/file-processor.service';
@@ -92,5 +93,41 @@ describe('UploadComponent', () => {
         expect(uploadFile).toHaveBeenNthCalledWith(2, file, 'upload-key-123');
         expect(component.successMessage)
             .toContain('Job job-123 is ready to track.');
+    });
+
+    it('uses a fresh idempotency key after the server reports a failed prior upload', () => {
+        vi.stubGlobal('crypto', {
+            randomUUID: vi.fn()
+                .mockReturnValueOnce('upload-key-123')
+                .mockReturnValueOnce('upload-key-456')
+        });
+        uploadFile
+            .mockReturnValueOnce(throwError(() => new HttpErrorResponse({
+                status: 409,
+                statusText: 'Conflict',
+                error: {
+                    message: 'This idempotency key belongs to a failed upload. Retry to start a new upload attempt.'
+                }
+            })))
+            .mockReturnValueOnce(of({
+                jobId: 'job-456',
+                status: 'PENDING',
+                correlationId: 'correlation-456'
+            }));
+
+        const fixture = TestBed.createComponent(UploadComponent);
+        const component = fixture.componentInstance;
+        component.selectedFile = new File(['sample'], 'sample.txt', {
+            type: 'text/plain'
+        });
+
+        component.upload();
+        expect(component.errorMessage)
+            .toContain('Retry to start a new upload attempt.');
+        component.upload();
+
+        expect(uploadFile).toHaveBeenNthCalledWith(1, component.selectedFile, 'upload-key-123');
+        expect(uploadFile).toHaveBeenNthCalledWith(2, component.selectedFile, 'upload-key-456');
+        expect(component.successMessage).toContain('Job job-456 is ready to track.');
     });
 });

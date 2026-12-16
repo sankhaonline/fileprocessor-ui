@@ -4,6 +4,7 @@ import {
     Output
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 
 import { FileProcessorService }
     from '../../services/file-processor.service';
@@ -90,12 +91,21 @@ export class UploadComponent {
             .subscribe({
                 next: response => {
                     this.isUploading = false;
+                    if (response.status === 'FAILED') {
+                        this.idempotencyKey = undefined;
+                        this.errorMessage =
+                            'This upload attempt has failed. Upload again to start a new job.';
+                        return;
+                    }
                     this.idempotencyKey = undefined;
                     this.successMessage = `Your file was uploaded. Job ${response.jobId} is ready to track.`;
                     this.jobCreated.emit(response.jobId);
                 },
                 error: (error: unknown) => {
                     this.isUploading = false;
+                    if (error instanceof HttpErrorResponse && error.status === 409) {
+                        this.idempotencyKey = undefined;
+                    }
                     const message = getApiErrorMessage(error);
                     this.errorMessage = message
                         ? `Upload failed: ${message}`

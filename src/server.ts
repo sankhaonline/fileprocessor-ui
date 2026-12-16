@@ -5,12 +5,29 @@ import {
   writeResponseToNodeResponse,
 } from '@angular/ssr/node';
 import express from 'express';
+import helmet from 'helmet';
+import type { NextFunction, Request, Response } from 'express';
 import { join } from 'node:path';
 
 const browserDistFolder = join(import.meta.dirname, '../browser');
 
 const app = express();
 const angularApp = new AngularNodeAppEngine();
+
+app.use(
+  helmet({
+    contentSecurityPolicy: false,
+    strictTransportSecurity: false,
+    xFrameOptions: { action: 'deny' },
+  }),
+);
+app.use((_request: Request, response: Response, next: NextFunction) => {
+  response.setHeader('Content-Security-Policy', "frame-ancestors 'none'");
+  if (process.env['NODE_ENV'] === 'production') {
+    response.setHeader('Strict-Transport-Security', 'max-age=31536000');
+  }
+  next();
+});
 
 app.get('/healthz', (_request, response) => {
   response.status(200).send('ok');
