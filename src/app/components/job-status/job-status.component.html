@@ -16,47 +16,54 @@
         [(ngModel)]="jobId"
         placeholder="Paste a job ID"
         autocomplete="off"
-      >
+      />
       <button class="secondary-button" type="submit" [disabled]="isLoading">
         {{ isLoading ? 'Checking…' : 'Check status' }}
       </button>
     </div>
   </form>
 
-  <p class="feedback-message error-message" *ngIf="errorMessage" role="alert">
-    {{ errorMessage }}
-  </p>
-
-  <div class="job-result" *ngIf="response">
-    <div class="status-line">
-      <span class="result-label">Job status</span>
-      <span
-        class="status-badge"
-        [class.status-failed]="response.status.toUpperCase() === 'FAILED'"
-        [class.status-complete]="response.status.toUpperCase() === 'DONE'"
-      >
-        <span class="status-dot" aria-hidden="true"></span>
-        {{ response.status }}
-      </span>
-    </div>
-
-    <p class="polling-note" *ngIf="response.result == null && !response.errorMessage">
-      This job is being checked automatically every 3 seconds.
+  @if (errorMessage) {
+    <p class="feedback-message error-message" role="alert">
+      {{ errorMessage }}
     </p>
+  }
 
-    <div class="job-error" *ngIf="response.errorMessage" role="alert">
-      <strong>Processing error</strong>
-      <p>{{ response.errorMessage }}</p>
+  @if (response) {
+    <div class="job-result">
+      <div class="status-line">
+        <span class="result-label">Job status</span>
+        <span
+          class="status-badge"
+          [class.status-failed]="response.status.toUpperCase() === 'FAILED'"
+          [class.status-complete]="response.status.toUpperCase() === 'DONE'"
+        >
+          <span class="status-dot" aria-hidden="true"></span>
+          {{ response.status }}
+        </span>
+      </div>
+      @if ((response.result === null || response.result === undefined) && !response.errorMessage) {
+        <p class="polling-note">This job is being checked automatically every 3 seconds.</p>
+      }
+      @if (response.errorMessage) {
+        <div class="job-error" role="alert">
+          <strong>Processing error</strong>
+          <p>{{ response.errorMessage }}</p>
+        </div>
+      }
+      @if (response.result !== null && response.result !== undefined) {
+        <div class="result-block">
+          <h3>Result</h3>
+          <pre>{{ response.result | json }}</pre>
+        </div>
+      }
     </div>
+  }
 
-    <div class="result-block" *ngIf="response.result != null">
-      <h3>Result</h3>
-      <pre>{{ response.result | json }}</pre>
+  @if (!response && !errorMessage) {
+    <div class="empty-state">
+      <span class="empty-state-icon" aria-hidden="true">↗</span>
+      <p>Your job status and results will appear here.</p>
     </div>
-  </div>
-
-  <div class="empty-state" *ngIf="!response && !errorMessage">
-    <span class="empty-state-icon" aria-hidden="true">↗</span>
-    <p>Your job status and results will appear here.</p>
-  </div>
+  }
 </section>

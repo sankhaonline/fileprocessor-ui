@@ -21,9 +21,11 @@ docker build -t fileprocessor-ui:local .
 
 The backend Terraform API root creates the UI ECR repository and ECS service. The Angular service listens on port 4000 and exposes `/healthz` for the ALB health check. Set `API_URL` in the ECS task definition; for the shared ALB deployment use `/`. Set `NG_ALLOWED_HOSTS` to the comma-separated production hostnames accepted by Angular's SSR server. The backend Terraform `ui_allowed_hosts` variable supplies this setting. The ALB serves the UI by default and routes `/files` and `/jobs` paths to the backend. The UI is not deployed to S3, CloudFront, or another static hosting service.
 
-The SSR server returns `/runtime-config.json` with `Cache-Control: no-store`, using `API_URL` from its environment. This lets the same container image be promoted across environments without rebuilding it.
+The SSR server returns `/runtime-config.json` with `Cache-Control: no-store`, using `API_URL` from its environment. This lets the same container image be promoted across environments without rebuilding it. `API_URL` is required when `NODE_ENV=production`; the `http://localhost:8080` fallback is for local development only, and the production server exits if the value is missing or blank.
 
 The Dockerfile pins Node.js base images by OCI digest for reproducible builds. Dependabot monitors Docker, npm, and GitHub Actions dependencies so digest and workflow updates can be reviewed and applied.
+
+The GitHub Actions security workflow audits the full npm dependency tree, including build-time development dependencies, runs Angular ESLint, and scans the production container image. Fixable HIGH/CRITICAL image findings fail CI; a second non-blocking scan logs all HIGH/CRITICAL findings, including unfixed ones, for review.
 
 ## Browser/API contract
 
@@ -39,4 +41,5 @@ The Dockerfile pins Node.js base images by OCI digest for reproducible builds. D
 ```powershell
 npm run build
 npm test -- --watch=false
+npm run lint
 ```

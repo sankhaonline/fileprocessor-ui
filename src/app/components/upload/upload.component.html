@@ -10,14 +10,20 @@
   <label class="file-picker" for="file-input">
     <span class="upload-icon" aria-hidden="true">
       <svg viewBox="0 0 24 24" fill="none">
-        <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14.5v4A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-4" />
+        <path
+          d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14.5v4A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-4"
+        />
       </svg>
     </span>
     <span class="file-picker-title">
       {{ selectedFile ? selectedFile.name : 'Choose a file to upload' }}
     </span>
     <span class="file-picker-note">
-      {{ selectedFile ? 'Click to choose a different file (max 9 MiB)' : 'CSV, JSON, JSONL, or TXT (max 9 MiB)' }}
+      {{
+        selectedFile
+          ? 'Click to choose a different file (max 9 MiB)'
+          : 'CSV, JSON, JSONL, or TXT (max 9 MiB)'
+      }}
     </span>
     <input
       id="file-input"
@@ -25,7 +31,7 @@
       accept=".csv,.json,.jsonl,.txt"
       (change)="onFileSelected($event)"
       [disabled]="isUploading"
-    >
+    />
   </label>
 
   <button
@@ -34,14 +40,20 @@
     (click)="upload()"
     [disabled]="!selectedFile || isUploading"
   >
-    <span class="button-spinner" *ngIf="isUploading" aria-hidden="true"></span>
+    @if (isUploading) {
+      <span class="button-spinner" aria-hidden="true"></span>
+    }
     {{ isUploading ? 'Uploading…' : 'Upload and process' }}
   </button>
 
-  <p class="feedback-message error-message" *ngIf="errorMessage" role="alert">
-    {{ errorMessage }}
-  </p>
-  <p class="feedback-message success-message" *ngIf="successMessage" role="status">
-    {{ successMessage }}
-  </p>
+  @if (errorMessage) {
+    <p class="feedback-message error-message" role="alert">
+      {{ errorMessage }}
+    </p>
+  }
+  @if (successMessage) {
+    <p class="feedback-message success-message" role="status">
+      {{ successMessage }}
+    </p>
+  }
 </section>

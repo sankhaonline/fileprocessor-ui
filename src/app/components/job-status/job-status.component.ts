@@ -1,131 +1,94 @@
-import {
-    ChangeDetectorRef,
-    Component,
-    OnDestroy
-} from '@angular/core';
+import { ChangeDetectorRef, Component, OnDestroy, inject } from '@angular/core';
 
-import {
-    JsonPipe,
-    NgIf
-} from '@angular/common';
+import { JsonPipe } from '@angular/common';
 
-import { FormsModule }
-    from '@angular/forms';
+import { FormsModule } from '@angular/forms';
 
-import {
-    timer,
-    Subscription
-} from 'rxjs';
+import { timer, Subscription } from 'rxjs';
 
 import { exhaustMap } from 'rxjs/operators';
 
-import { FileProcessorService }
-    from '../../services/file-processor.service';
+import { FileProcessorService } from '../../services/file-processor.service';
 
-import { JobResponse }
-    from '../../models/job-response';
-import { getApiErrorMessage }
-    from '../../utils/api-error-message';
+import { JobResponse } from '../../models/job-response';
+import { getApiErrorMessage } from '../../utils/api-error-message';
 
 @Component({
-    selector: 'app-job-status',
-    standalone: true,
-    imports: [
-        FormsModule,
-        NgIf,
-        JsonPipe
-    ],
-    templateUrl: './job-status.component.html'
+  selector: 'app-job-status',
+  standalone: true,
+  imports: [FormsModule, JsonPipe],
+  templateUrl: './job-status.component.html',
 })
-export class JobStatusComponent
-    implements OnDestroy {
+export class JobStatusComponent implements OnDestroy {
+  private service = inject(FileProcessorService);
+  private changeDetector = inject(ChangeDetectorRef);
 
-    jobId = '';
+  jobId = '';
 
-    response?: JobResponse;
+  response?: JobResponse;
 
-    isLoading = false;
+  isLoading = false;
 
-    errorMessage = '';
+  errorMessage = '';
 
-    private pollingSubscription?:
-        Subscription;
+  private pollingSubscription?: Subscription;
 
-    constructor(
-        private service:
-        FileProcessorService,
-        private changeDetector:
-        ChangeDetectorRef
-    ) {
+  loadJob(jobId: string): void {
+    this.jobId = jobId;
+
+    this.checkStatus();
+  }
+
+  checkStatus(): void {
+    const jobId = this.jobId.trim();
+    if (!jobId) {
+      this.errorMessage = 'Enter a job ID to check its status.';
+      this.changeDetector.markForCheck();
+      return;
     }
 
-    loadJob(
-        jobId: string
-    ): void {
+    this.stopPolling();
+    this.jobId = jobId;
+    this.response = undefined;
+    this.errorMessage = '';
+    this.isLoading = true;
+    this.changeDetector.markForCheck();
 
-        this.jobId = jobId;
+    this.pollingSubscription = timer(0, 3000)
+      .pipe(exhaustMap(() => this.service.getJob(jobId)))
+      .subscribe({
+        next: (response) => {
+          this.response = response;
+          this.isLoading = false;
 
-        this.checkStatus();
-    }
+          if (this.isTerminalStatus(response.status)) {
+            this.stopPolling();
+          }
+          this.changeDetector.markForCheck();
+        },
+        error: (error: unknown) => {
+          this.isLoading = false;
+          const message = getApiErrorMessage(error);
+          this.errorMessage = message
+            ? `Could not load this job: ${message}`
+            : 'Could not load this job. Please check the ID and try again.';
+          this.stopPolling();
+          this.changeDetector.markForCheck();
+        },
+      });
+  }
 
-    checkStatus(): void {
+  private isTerminalStatus(status: string): boolean {
+    return ['DONE', 'FAILED'].includes(status.toUpperCase());
+  }
 
-        const jobId = this.jobId.trim();
-        if (!jobId) {
-            this.errorMessage = 'Enter a job ID to check its status.';
-            this.changeDetector.markForCheck();
-            return;
-        }
+  private stopPolling(): void {
+    this.pollingSubscription?.unsubscribe();
 
-        this.stopPolling();
-        this.jobId = jobId;
-        this.response = undefined;
-        this.errorMessage = '';
-        this.isLoading = true;
-        this.changeDetector.markForCheck();
+    this.pollingSubscription = undefined;
+  }
 
-        this.pollingSubscription =
-            timer(0, 3000)
-                .pipe(
-                    exhaustMap(() => this.service.getJob(jobId))
-                )
-                .subscribe({
-                    next: response => {
-                        this.response = response;
-                        this.isLoading = false;
-
-                        if (this.isTerminalStatus(response.status)) {
-                            this.stopPolling();
-                        }
-                        this.changeDetector.markForCheck();
-                    },
-                    error: (error: unknown) => {
-                        this.isLoading = false;
-                        const message = getApiErrorMessage(error);
-                        this.errorMessage = message
-                            ? `Could not load this job: ${message}`
-                            : 'Could not load this job. Please check the ID and try again.';
-                        this.stopPolling();
-                        this.changeDetector.markForCheck();
-                    }
-                });
-    }
-
-    private isTerminalStatus(status: string): boolean {
-        return ['DONE', 'FAILED'].includes(status.toUpperCase());
-    }
-
-    private stopPolling(): void {
-
-        this.pollingSubscription
-            ?.unsubscribe();
-
-        this.pollingSubscription =
-            undefined;
-    }
-
-    ngOnDestroy(): void {
-
-        this.stopPolling();
-    }
+  ngOnDestroy(): void {
+    this.stopPolling();
+  }
 }
