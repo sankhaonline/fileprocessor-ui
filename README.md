@@ -19,7 +19,7 @@ Production deployments run the Angular SSR server as an ECS Fargate service. Bui
 docker build -t fileprocessor-ui:local .
 ```
 
-The backend Terraform API root creates the UI ECR repository and ECS service. The Angular service listens on port 4000 and exposes `/healthz` for the ALB health check. Set `API_URL` in the ECS task definition; for the shared ALB deployment use `/`. The ALB serves the UI by default and routes `/files` and `/jobs` paths to Spring. The UI is not deployed to S3, CloudFront, or another static hosting service.
+The backend Terraform API root creates the UI ECR repository and ECS service. The Angular service listens on port 4000 and exposes `/healthz` for the ALB health check. Set `API_URL` in the ECS task definition; for the shared ALB deployment use `/`. Set `NG_ALLOWED_HOSTS` to the comma-separated production hostnames accepted by Angular's SSR server. The backend Terraform `ui_allowed_hosts` variable supplies this setting. The ALB serves the UI by default and routes `/files` and `/jobs` paths to the backend. The UI is not deployed to S3, CloudFront, or another static hosting service.
 
 The SSR server returns `/runtime-config.json` with `Cache-Control: no-store`, using `API_URL` from its environment. This lets the same container image be promoted across environments without rebuilding it.
 
