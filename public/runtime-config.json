@@ -1,0 +1,11 @@
+{
+  "apiBaseUrl": "",
+  "backend": "java",
+  "auth": {
+    "enabled": true,
+    "issuer": "http://localhost:8081/realms/fileprocessor",
+    "clientId": "fileprocessor-ui",
+    "redirectUri": "http://localhost:4200/",
+    "scope": "openid profile email"
+  }
+}

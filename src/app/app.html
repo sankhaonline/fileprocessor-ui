@@ -4,7 +4,21 @@
       <span class="brand-mark" aria-hidden="true">F</span>
       <span>fileflow</span>
     </a>
-    <span class="topbar-note">Simple file processing</span>
+    <div class="account-actions">
+      <span class="topbar-note">Simple file processing</span>
+      @if (runtimeConfig.value.auth.enabled) {
+        @if (auth.authenticated()) {
+          <span class="account-name">{{ auth.displayName() }}</span>
+          <button class="secondary-button" type="button" (click)="signOut()">
+            Sign out
+          </button>
+        } @else {
+          <button class="secondary-button" type="button" (click)="signIn()">
+            Sign in
+          </button>
+        }
+      }
+    </div>
   </header>
 
   <main class="main-content">
@@ -16,16 +30,32 @@
       </p>
     </section>
 
-    <div class="workflow-grid">
-      <app-upload
-        (jobCreated)="jobStatus.loadJob($event)"
-      ></app-upload>
-      <app-job-status #jobStatus></app-job-status>
-    </div>
+    @if (auth.errorMessage()) {
+      <p class="feedback-message error-message app-feedback" role="alert">
+        {{ auth.errorMessage() }}
+      </p>
+    }
+
+    @if (runtimeConfig.value.auth.enabled && !auth.authenticated()) {
+      <section class="sign-in-card" aria-labelledby="sign-in-title">
+        <h2 id="sign-in-title">Sign in to process files</h2>
+        <p>Your jobs are private and require an authenticated session.</p>
+        <button class="primary-button" type="button" (click)="signIn()">
+          Continue with identity provider
+        </button>
+      </section>
+    } @else {
+      <div class="workflow-grid">
+        <app-upload
+          (jobCreated)="jobStatus.loadJob($event)"
+        ></app-upload>
+        <app-job-status #jobStatus></app-job-status>
+      </div>
+    }
 
     <footer class="page-footer">
       <span class="footer-dot" aria-hidden="true"></span>
-      Supported formats: CSV, JSON, JSONL, and TXT
+      Supported formats: CSV, JSON, JSONL, and TXT · multipart uploads to 1 GiB
     </footer>
   </main>
 </div>

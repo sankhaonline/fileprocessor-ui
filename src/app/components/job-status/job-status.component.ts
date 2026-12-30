@@ -29,6 +29,8 @@ export class JobStatusComponent implements OnDestroy {
 
   isLoading = false;
 
+  isPolling = false;
+
   errorMessage = '';
 
   private pollingSubscription?: Subscription;
@@ -42,6 +44,9 @@ export class JobStatusComponent implements OnDestroy {
   checkStatus(): void {
     const jobId = this.jobId.trim();
     if (!jobId) {
+      this.stopPolling();
+      this.response = undefined;
+      this.isLoading = false;
       this.errorMessage = 'Enter a job ID to check its status.';
       this.changeDetector.markForCheck();
       return;
@@ -52,6 +57,7 @@ export class JobStatusComponent implements OnDestroy {
     this.response = undefined;
     this.errorMessage = '';
     this.isLoading = true;
+    this.isPolling = true;
     this.changeDetector.markForCheck();
 
     this.pollingSubscription = timer(0, 3000)
@@ -86,6 +92,7 @@ export class JobStatusComponent implements OnDestroy {
     this.pollingSubscription?.unsubscribe();
 
     this.pollingSubscription = undefined;
+    this.isPolling = false;
   }
 
   ngOnDestroy(): void {

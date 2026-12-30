@@ -44,6 +44,21 @@
   font-size: 13px;
 }
 
+.account-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.account-name {
+  max-width: 180px;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .main-content {
   width: min(1000px, calc(100% - 48px));
   margin: 0 auto;
@@ -92,6 +107,39 @@ h1 span {
   align-items: stretch;
 }
 
+.sign-in-card {
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 36px;
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  background: var(--surface);
+  box-shadow: 0 12px 35px rgb(35 43 66 / 4%);
+  text-align: center;
+}
+
+.sign-in-card h2 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.sign-in-card p {
+  margin: 10px 0 22px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.sign-in-card .primary-button {
+  max-width: 260px;
+  margin-top: 0;
+}
+
+.app-feedback {
+  max-width: 520px;
+  margin: -16px auto 24px;
+}
+
 .page-footer {
   display: flex;
   justify-content: center;
@@ -120,7 +168,7 @@ h1 span {
   }
 
   .topbar-note {
-    font-size: 12px;
+    display: none;
   }
 
   .main-content {

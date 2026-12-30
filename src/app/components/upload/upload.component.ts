@@ -21,6 +21,8 @@ export class UploadComponent {
 
   readonly maxFileSizeBytes = 9 * 1024 * 1024;
 
+  readonly maxLargeFileSizeBytes = 1024 * 1024 * 1024;
+
   selectedFile?: File;
 
   private idempotencyKey?: string;
@@ -30,6 +32,8 @@ export class UploadComponent {
   errorMessage = '';
 
   successMessage = '';
+
+  uploadProgress = 0;
 
   onFileSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
@@ -49,8 +53,8 @@ export class UploadComponent {
         return;
       }
 
-      if (file.size > this.maxFileSizeBytes) {
-        this.errorMessage = 'Files must be 9 MiB or smaller to upload.';
+      if (file.size > this.maxLargeFileSizeBytes) {
+        this.errorMessage = 'Files must be 1 GiB or smaller to upload.';
         input.value = '';
         return;
       }
@@ -67,9 +71,20 @@ export class UploadComponent {
     this.idempotencyKey ??= crypto.randomUUID();
     this.errorMessage = '';
     this.successMessage = '';
+    this.uploadProgress = 0;
     this.isUploading = true;
 
-    this.service.upload(this.selectedFile, this.idempotencyKey).subscribe({
+    const upload = this.selectedFile.size > this.maxFileSizeBytes
+      ? this.service.uploadLarge(
+          this.selectedFile,
+          this.idempotencyKey,
+          (percent) => {
+            this.uploadProgress = percent;
+          },
+        )
+      : this.service.upload(this.selectedFile, this.idempotencyKey);
+
+    upload.subscribe({
       next: (response) => {
         this.isUploading = false;
         if (response.status === 'FAILED') {
@@ -79,6 +94,7 @@ export class UploadComponent {
         }
         this.idempotencyKey = undefined;
         this.successMessage = `Your file was uploaded. Job ${response.jobId} is ready to track.`;
+        this.uploadProgress = 100;
         this.jobCreated.emit(response.jobId);
       },
       error: (error: unknown) => {

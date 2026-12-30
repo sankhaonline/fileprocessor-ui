@@ -7,15 +7,20 @@ import { UploadComponent } from './upload.component';
 
 describe('UploadComponent', () => {
     let uploadFile: ReturnType<typeof vi.fn>;
+    let uploadLargeFile: ReturnType<typeof vi.fn>;
 
     beforeEach(async () => {
         uploadFile = vi.fn();
+        uploadLargeFile = vi.fn();
         await TestBed.configureTestingModule({
             imports: [UploadComponent],
             providers: [
                 {
                     provide: FileProcessorService,
-                    useValue: { upload: uploadFile }
+                    useValue: {
+                        upload: uploadFile,
+                        uploadLarge: uploadLargeFile
+                    }
                 }
             ]
         }).compileComponents();
@@ -25,7 +30,7 @@ describe('UploadComponent', () => {
         vi.unstubAllGlobals();
     });
 
-    it('rejects files larger than the API upload limit', () => {
+    it('accepts files larger than the direct limit for multipart upload', () => {
         const fixture = TestBed.createComponent(UploadComponent);
         const input = document.createElement('input');
         const file = new File(
@@ -39,9 +44,24 @@ describe('UploadComponent', () => {
 
         fixture.componentInstance.onFileSelected(event);
 
+        expect(fixture.componentInstance.selectedFile).toBe(file);
+        expect(fixture.componentInstance.errorMessage).toBe('');
+    });
+
+    it('rejects files larger than 1 GiB', () => {
+        const fixture = TestBed.createComponent(UploadComponent);
+        const input = document.createElement('input');
+        const file = new File(['large'], 'too-large.csv');
+        Object.defineProperty(file, 'size', { value: 1024 * 1024 * 1024 + 1 });
+        Object.defineProperty(input, 'files', { value: [file] });
+        const event = new Event('change');
+        Object.defineProperty(event, 'target', { value: input });
+
+        fixture.componentInstance.onFileSelected(event);
+
         expect(fixture.componentInstance.selectedFile).toBeUndefined();
         expect(fixture.componentInstance.errorMessage)
-            .toBe('Files must be 9 MiB or smaller to upload.');
+            .toBe('Files must be 1 GiB or smaller to upload.');
     });
 
     it('accepts standard JSON files', () => {
@@ -130,6 +150,56 @@ describe('UploadComponent', () => {
         expect(uploadFile).toHaveBeenNthCalledWith(2, file, 'upload-key-123');
         expect(component.successMessage)
             .toContain('Job job-123 is ready to track.');
+    });
+
+    it('uses multipart upload for files larger than the direct limit', () => {
+        vi.stubGlobal('crypto', {
+            randomUUID: vi.fn().mockReturnValue('multipart-key')
+        });
+        uploadLargeFile.mockReturnValue(of({
+            jobId: 'large-job',
+            status: 'PENDING',
+            correlationId: 'correlation-large'
+        }));
+        const component = TestBed.createComponent(UploadComponent).componentInstance;
+        const file = new File(['sample'], 'large.csv');
+        Object.defineProperty(file, 'size', { value: 10 * 1024 * 1024 });
+        component.selectedFile = file;
+
+        component.upload();
+
+        expect(uploadLargeFile).toHaveBeenCalledWith(
+            file,
+            'multipart-key',
+            expect.any(Function)
+        );
+        expect(uploadFile).not.toHaveBeenCalled();
+        expect(component.successMessage).toContain('large-job');
+    });
+
+    it('reuses the idempotency key after a retryable active-upload response', () => {
+        vi.stubGlobal('crypto', {
+            randomUUID: vi.fn().mockReturnValue('upload-key')
+        });
+        uploadFile
+            .mockReturnValueOnce(throwError(() => new HttpErrorResponse({
+                status: 503,
+                error: { message: 'Upload is still being prepared. Retry with the same idempotency key.' }
+            })))
+            .mockReturnValueOnce(of({
+                jobId: 'job-123',
+                status: 'PENDING',
+                correlationId: 'correlation-123'
+            }));
+        const component = TestBed.createComponent(UploadComponent).componentInstance;
+        const file = new File(['sample'], 'sample.txt');
+        component.selectedFile = file;
+
+        component.upload();
+        component.upload();
+
+        expect(uploadFile).toHaveBeenNthCalledWith(1, file, 'upload-key');
+        expect(uploadFile).toHaveBeenNthCalledWith(2, file, 'upload-key');
     });
 
     it('uses a fresh idempotency key after the server reports a failed prior upload', () => {

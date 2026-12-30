@@ -22,6 +22,7 @@ describe('JobStatusComponent', () => {
             status: 'PROCESSING',
             result: null
         };
+        fixture.componentInstance.isPolling = true;
         fixture.detectChanges();
 
         const element = fixture.nativeElement as HTMLElement;
@@ -114,6 +115,58 @@ describe('JobStatusComponent', () => {
             expect(component.errorMessage).toBe('Could not load this job: Polling failed');
             expect(component.isLoading).toBe(false);
         });
+    });
+
+    it('does not claim to keep polling after a request error', async () => {
+            vi.useFakeTimers();
+            try {
+                const getJob = vi.fn()
+                    .mockReturnValueOnce(of({ jobId: 'job-123', status: 'PROCESSING', result: null }))
+                    .mockReturnValueOnce(throwError(() => new Error('Polling failed')));
+                TestBed.configureTestingModule({
+                    imports: [JobStatusComponent],
+                    providers: [{ provide: FileProcessorService, useValue: { getJob } }]
+                });
+                const fixture = TestBed.createComponent(JobStatusComponent);
+                fixture.componentInstance.loadJob('job-123');
+                await vi.advanceTimersByTimeAsync(0);
+                fixture.detectChanges();
+                expect(fixture.nativeElement.querySelector('.polling-note')).toBeTruthy();
+
+                await vi.advanceTimersByTimeAsync(3000);
+                fixture.detectChanges();
+                expect(fixture.componentInstance.errorMessage).toContain('Polling failed');
+                expect(fixture.nativeElement.querySelector('.polling-note')).toBeNull();
+                fixture.destroy();
+            } finally {
+                vi.useRealTimers();
+            }
+    });
+
+    it('stops the previous poll and clears its result when the job ID is blank', async () => {
+            vi.useFakeTimers();
+            try {
+                const getJob = vi.fn().mockReturnValue(
+                    of({ jobId: 'job-123', status: 'PROCESSING', result: null })
+                );
+                TestBed.configureTestingModule({
+                    imports: [JobStatusComponent],
+                    providers: [{ provide: FileProcessorService, useValue: { getJob } }]
+                });
+                const fixture = TestBed.createComponent(JobStatusComponent);
+                const component = fixture.componentInstance;
+                component.loadJob('job-123');
+                await vi.advanceTimersByTimeAsync(0);
+                component.jobId = ' ';
+                component.checkStatus();
+                await vi.advanceTimersByTimeAsync(6000);
+                expect(getJob).toHaveBeenCalledOnce();
+                expect(component.response).toBeUndefined();
+                expect(component.isPolling).toBe(false);
+                fixture.destroy();
+            } finally {
+                vi.useRealTimers();
+            }
     });
 
     it('renders a job-specific processing error and cleans up on destroy', async () => {

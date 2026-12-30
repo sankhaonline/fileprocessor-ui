@@ -42,7 +42,7 @@
           {{ response.status }}
         </span>
       </div>
-      @if ((response.result === null || response.result === undefined) && !response.errorMessage) {
+      @if (isPolling && (response.result === null || response.result === undefined) && !response.errorMessage) {
         <p class="polling-note">This job is being checked automatically every 3 seconds.</p>
       }
       @if (response.errorMessage) {
