@@ -1,0 +1,6 @@
+projectKey=sankhaonline_fileprocessor-ui_cc5d64a4-d205-4196-bed7-e1c30a4facf6
+serverUrl=http://127.0.0.1:9000
+serverVersion=26.12.0.136340
+dashboardUrl=http://127.0.0.1:9000/dashboard?id=sankhaonline_fileprocessor-ui_cc5d64a4-d205-4196-bed7-e1c30a4facf6
+ceTaskId=948748fe-7f3a-4f18-9083-10634f1958b0
+ceTaskUrl=http://127.0.0.1:9000/api/ce/task?id=948748fe-7f3a-4f18-9083-10634f1958b0

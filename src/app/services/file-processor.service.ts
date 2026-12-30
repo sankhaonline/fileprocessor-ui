@@ -1,33 +1,14 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { Observable, shareReplay, switchMap, map } from 'rxjs';
+import { Observable } from 'rxjs';
 import { UploadResponse } from '../models/upload-response';
 import { JobResponse } from '../models/job-response';
-
-interface RuntimeConfig {
-  apiUrl: string;
-}
 
 @Injectable({
   providedIn: 'root',
 })
 export class FileProcessorService {
   private http = inject(HttpClient);
-
-  private readonly apiUrl$: Observable<string>;
-
-  constructor() {
-    this.apiUrl$ = this.http.get<RuntimeConfig>('/runtime-config.json').pipe(
-      map((config) => {
-        if (!config || typeof config.apiUrl !== 'string' || !config.apiUrl.trim()) {
-          throw new Error('Runtime configuration must provide a non-empty apiUrl.');
-        }
-
-        return config.apiUrl.trim().replace(/\/+$/, '');
-      }),
-      shareReplay({ bufferSize: 1, refCount: false }),
-    );
-  }
 
   upload(file: File, idempotencyKey: string): Observable<UploadResponse> {
     const headers = new HttpHeaders({
@@ -38,18 +19,10 @@ export class FileProcessorService {
 
     formData.append('file', file);
 
-    return this.apiUrl$.pipe(
-      switchMap((apiUrl) =>
-        this.http.post<UploadResponse>(`${apiUrl}/files`, formData, { headers }),
-      ),
-    );
+    return this.http.post<UploadResponse>('/files', formData, { headers });
   }
 
   getJob(jobId: string): Observable<JobResponse> {
-    return this.apiUrl$.pipe(
-      switchMap((apiUrl) =>
-        this.http.get<JobResponse>(`${apiUrl}/jobs/${encodeURIComponent(jobId)}`),
-      ),
-    );
+    return this.http.get<JobResponse>(`/jobs/${encodeURIComponent(jobId)}`);
   }
 }

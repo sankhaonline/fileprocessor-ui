@@ -24,4 +24,27 @@ describe('getApiErrorMessage', () => {
         expect(getApiErrorMessage(error))
             .toBe(error.message);
     });
+
+    it('returns a plain Error message and ignores non-error values', () => {
+        expect(getApiErrorMessage(new Error('Connection reset')))
+            .toBe('Connection reset');
+        expect(getApiErrorMessage({ message: 'not an error object' }))
+            .toBeUndefined();
+        expect(getApiErrorMessage('unexpected'))
+            .toBeUndefined();
+    });
+
+    it('ignores empty or non-string backend messages', () => {
+        const emptyMessage = new HttpErrorResponse({
+            status: 500,
+            error: { message: '   ' }
+        });
+        const numericMessage = new HttpErrorResponse({
+            status: 500,
+            error: { message: 123 }
+        });
+
+        expect(getApiErrorMessage(emptyMessage)).toBe(emptyMessage.message);
+        expect(getApiErrorMessage(numericMessage)).toBe(numericMessage.message);
+    });
 });

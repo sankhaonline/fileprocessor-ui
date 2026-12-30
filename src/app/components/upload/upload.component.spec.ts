@@ -67,6 +67,43 @@ describe('UploadComponent', () => {
         expect(fixture.componentInstance.errorMessage).toBe('');
     });
 
+    it('rejects unsupported extensions and ignores an empty file selection', () => {
+        const fixture = TestBed.createComponent(UploadComponent);
+        const component = fixture.componentInstance;
+        const input = document.createElement('input');
+        const unsupportedFile = new File(['sample'], 'sample.exe');
+        Object.defineProperty(input, 'files', { value: [unsupportedFile] });
+        const unsupportedEvent = new Event('change');
+        Object.defineProperty(unsupportedEvent, 'target', { value: input });
+
+        component.onFileSelected(unsupportedEvent);
+
+        expect(component.selectedFile).toBeUndefined();
+        expect(component.errorMessage)
+            .toBe('Choose a CSV, JSON, JSONL, or TXT file to continue.');
+        expect(input.value).toBe('');
+
+        const emptyInput = document.createElement('input');
+        Object.defineProperty(emptyInput, 'files', { value: [] });
+        const emptyEvent = new Event('change');
+        Object.defineProperty(emptyEvent, 'target', { value: emptyInput });
+        component.onFileSelected(emptyEvent);
+
+        expect(component.selectedFile).toBeUndefined();
+    });
+
+    it('does not upload without a selected file or while an upload is active', () => {
+        const fixture = TestBed.createComponent(UploadComponent);
+        const component = fixture.componentInstance;
+
+        component.upload();
+        component.isUploading = true;
+        component.selectedFile = new File(['sample'], 'sample.txt');
+        component.upload();
+
+        expect(uploadFile).not.toHaveBeenCalled();
+    });
+
     it('reuses the idempotency key when retrying the same upload', () => {
         vi.stubGlobal('crypto', {
             randomUUID: vi.fn().mockReturnValue('upload-key-123')
@@ -129,5 +166,84 @@ describe('UploadComponent', () => {
         expect(uploadFile).toHaveBeenNthCalledWith(1, component.selectedFile, 'upload-key-123');
         expect(uploadFile).toHaveBeenNthCalledWith(2, component.selectedFile, 'upload-key-456');
         expect(component.successMessage).toContain('Job job-456 is ready to track.');
+    });
+
+    it('shows a failure response and emits no job for a failed upload', () => {
+        uploadFile.mockReturnValue(of({
+            jobId: 'job-failed',
+            status: 'FAILED',
+            correlationId: 'correlation-failed'
+        }));
+        vi.stubGlobal('crypto', {
+            randomUUID: vi.fn().mockReturnValue('failed-key')
+        });
+
+        const fixture = TestBed.createComponent(UploadComponent);
+        const component = fixture.componentInstance;
+        const jobCreated = vi.fn();
+        component.jobCreated.subscribe(jobCreated);
+        component.selectedFile = new File(['sample'], 'sample.txt');
+
+        component.upload();
+
+        expect(component.isUploading).toBe(false);
+        expect(component.errorMessage)
+            .toBe('This upload attempt has failed. Upload again to start a new job.');
+        expect(jobCreated).not.toHaveBeenCalled();
+    });
+
+    it('shows a generic upload error for a non-HTTP failure', () => {
+        uploadFile.mockReturnValue(throwError(() => new Error('Network unavailable')));
+        vi.stubGlobal('crypto', {
+            randomUUID: vi.fn().mockReturnValue('network-key')
+        });
+
+        const fixture = TestBed.createComponent(UploadComponent);
+        const component = fixture.componentInstance;
+        component.selectedFile = new File(['sample'], 'sample.txt');
+
+        component.upload();
+
+        expect(component.isUploading).toBe(false);
+        expect(component.errorMessage).toBe('Upload failed: Network unavailable');
+    });
+
+    it('renders every upload feedback state through template bindings', () => {
+        uploadFile.mockReturnValue(of({
+            jobId: 'job-template',
+            status: 'PENDING',
+            correlationId: 'correlation-template'
+        }));
+        vi.stubGlobal('crypto', {
+            randomUUID: vi.fn().mockReturnValue('template-key')
+        });
+        const fixture = TestBed.createComponent(UploadComponent);
+        const component = fixture.componentInstance;
+        component.selectedFile = new File(['sample'], 'sample.txt');
+        component.isUploading = true;
+        component.errorMessage = 'Upload error';
+        component.successMessage = 'Upload success';
+        fixture.detectChanges();
+
+        const element = fixture.nativeElement as HTMLElement;
+        expect(element.querySelector('.file-picker-title')?.textContent)
+            .toContain('sample.txt');
+        expect(element.querySelector('.button-spinner')).toBeTruthy();
+        expect(element.querySelector('.error-message')?.textContent)
+            .toContain('Upload error');
+        expect(element.querySelector('.success-message')?.textContent)
+            .toContain('Upload success');
+
+        const fileInput = element.querySelector('#file-input') as HTMLInputElement;
+        fileInput.dispatchEvent(new Event('change'));
+
+        component.isUploading = false;
+        component.selectedFile = new File(['sample'], 'sample.txt');
+        fixture.detectChanges();
+        const uploadButton = element.querySelector('.primary-button') as HTMLButtonElement;
+        uploadButton.click();
+
+        expect(component.successMessage)
+            .toContain('Job job-template is ready to track.');
     });
 });

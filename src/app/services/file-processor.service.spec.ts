@@ -26,19 +26,14 @@ describe('FileProcessorService', () => {
         httpTestingController.verify();
     });
 
-    it('loads the configured API URL before requesting a job', () => {
+    it('uses a same-origin path when requesting a job', () => {
         let responseReceived = false;
         service.getJob('job 123').subscribe(() => {
             responseReceived = true;
         });
 
-        const configRequest =
-            httpTestingController.expectOne('/runtime-config.json');
-        expect(configRequest.request.method).toBe('GET');
-        configRequest.flush({ apiUrl: 'https://api.example.com/' });
-
         const jobRequest =
-            httpTestingController.expectOne('https://api.example.com/jobs/job%20123');
+            httpTestingController.expectOne('/jobs/job%20123');
         expect(jobRequest.request.method).toBe('GET');
         jobRequest.flush({
             jobId: 'job 123',
@@ -49,12 +44,8 @@ describe('FileProcessorService', () => {
         expect(responseReceived).toBe(true);
     });
 
-    it('supports same-origin API requests for ECS path routing', () => {
+    it('uses the same-origin API path for job status requests', () => {
         service.getJob('job-123').subscribe();
-
-        httpTestingController
-            .expectOne('/runtime-config.json')
-            .flush({ apiUrl: '/' });
 
         const jobRequest = httpTestingController.expectOne('/jobs/job-123');
         expect(jobRequest.request.method).toBe('GET');
@@ -71,12 +62,7 @@ describe('FileProcessorService', () => {
         });
         service.upload(file, 'upload-key-123').subscribe();
 
-        httpTestingController
-            .expectOne('/runtime-config.json')
-            .flush({ apiUrl: 'https://api.example.com' });
-
-        const uploadRequest =
-            httpTestingController.expectOne('https://api.example.com/files');
+        const uploadRequest = httpTestingController.expectOne('/files');
         expect(uploadRequest.request.method).toBe('POST');
         expect(uploadRequest.request.headers.get('X-Idempotency-Key'))
             .toBe('upload-key-123');
